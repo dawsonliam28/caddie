@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Caddie">
+<meta name="theme-color" content="#0a1f12">
+<title>Caddie · Golf Tracker</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root {
+  --bg: #0a1f12;
+  --panel: #162a1e;
+  --panel2: #1e3828;
+  --panel3: #253f30;
+  --accent: #4ade80;
+  --accent2: #22c55e;
+  --text: #f0fdf4;
+  --text2: #86efac;
+  --muted: #4b7a5e;
+  --danger: #ef4444;
+  --water: #3b82f6;
+  --bunker-col: #d97706;
+  --border: rgba(74,222,128,0.18);
+  --r: 14px;
+  --ease: 0.22s ease;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;user-select:none;}
+html,body{height:100%;overflow:hidden;}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',sans-serif;
+  position:fixed;width:100%;height:100%;
+}
+
+/* ── SCREENS ── */
+.screen{position:absolute;inset:0;display:none;flex-direction:column;}
+.screen.active{display:flex;}
+
+/* ── HOME ── */
+#s-home{
+  background:linear-gradient(170deg,#0a2f1a 0%,#0a1f12 60%);
+  align-items:center;justify-content:center;
+  padding:48px 28px;gap:14px;
+}
+.logo{font-size:64px;margin-bottom:4px;}
+.app-name{font-size:46px;font-weight:800;color:var(--accent);letter-spacing:-2px;}
+.app-sub{font-size:15px;color:var(--text2);margin-bottom:20px;}
+.btn{
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  border:none;border-radius:var(--r);
+  font-size:17px;font-weight:600;cursor:pointer;
+  padding:18px 24px;width:100%;max-width:340px;
+  transition:opacity var(--ease),transform var(--ease);font-family:inherit;
+}
+.btn:active{opacity:.82;transform:scale(.97);}
+.btn-p{background:var(--accent);color:#0a1f12;}
+.btn-s{background:var(--panel2);color:var(--text);border:1px solid var(--border);}
+.btn-d{background:var(--danger);color:#fff;}
+.btn-sm{font-size:14px;padding:13px 16px;}
+#home-last{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;}
+
+/* ── ROUND SETUP ── */
+#s-setup{
+  background:var(--bg);
+  padding:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+}
+.setup-inner{
+  padding:60px 24px 48px;
+  display:flex;flex-direction:column;gap:14px;align-items:center;
+}
+.setup-title{font-size:22px;font-weight:700;margin-bottom:8px;text-align:center;}
+.course-card{
+  width:100%;max-width:340px;
+  background:var(--panel);border:2px solid transparent;border-radius:var(--r);
+  padding:18px;cursor:pointer;transition:border-color var(--ease);
+}
+.course-card.selected{border-color:var(--accent);}
+.course-card-name{font-size:18px;font-weight:700;}
+.course-card-meta{font-size:13px;color:var(--text2);margin-top:4px;}
+.input-field{
+  width:100%;max-width:340px;
+  background:var(--panel2);border:1px solid var(--border);border-radius:var(--r);
+  padding:16px;color:var(--text);font-size:16px;font-family:inherit;
+  outline:none;
+}
+.input-field::placeholder{color:var(--muted);}
+
+/* ── MAP ROUND ── */
+#s-round{position:relative;}
+#map{position:absolute;inset:0;z-index:1;}
+
+/* HUD */
+.hud{
+  position:absolute;top:0;left:0;right:0;z-index:100;
+  background:rgba(10,31,18,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  padding:max(50px,env(safe-area-inset-top,50px)) 14px 14px;
+  display:flex;align-items:center;gap:10px;
+}
+.hud-hole{
+  background:var(--accent);color:#0a1f12;
+  border-radius:11px;padding:8px 13px;font-size:20px;font-weight:800;
+  min-width:44px;text-align:center;
+}
+.hud-info{flex:1;}
+.hud-main{font-size:17px;font-weight:700;}
+.hud-sub{font-size:12px;color:var(--text2);margin-top:1px;}
+.hud-shots{
+  background:var(--panel2);border:1px solid var(--border);
+  border-radius:10px;padding:7px 12px;text-align:center;min-width:46px;
+}
+.hud-shots-n{font-size:20px;font-weight:800;line-height:1;}
+.hud-shots-l{font-size:10px;color:var(--text2);}
+
+/* Tap prompt */
+.tap-prompt{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  z-index:50;background:rgba(10,31,18,.88);backdrop-filter:blur(8px);
+  border:1px solid var(--border);border-radius:20px;
+  padding:13px 20px;font-size:14px;font-weight:600;color:var(--text2);
+  pointer-events:none;text-align:center;white-space:nowrap;
+}
+.tap-prompt.hidden{display:none;}
+
+/* Mode banner */
+.mode-banner{
+  position:absolute;z-index:105;
+  left:50%;transform:translateX(-50%);
+  top:calc(max(50px,env(safe-area-inset-top,50px)) + 68px);
+  background:rgba(59,130,246,.93);color:#fff;
+  border-radius:20px;padding:9px 18px;font-size:13px;font-weight:600;
+  display:none;white-space:nowrap;
+}
+.mode-banner.show{display:block;}
+.mode-banner.measure{background:rgba(59,130,246,.93);}
+.mode-banner.pin{background:rgba(168,85,247,.93);}
+.mode-banner.draw{background:rgba(239,68,68,.85);}
+
+/* Toolbar */
+.toolbar{
+  position:absolute;bottom:0;left:0;right:0;z-index:100;
+  background:rgba(10,31,18,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  padding:12px 12px max(30px,calc(env(safe-area-inset-bottom,12px) + 12px));
+  display:flex;gap:8px;
+}
+.toolbar .btn{max-width:none;flex:1;font-size:13px;padding:13px 4px;}
+.toolbar .btn-p{flex:1.4;}
+
+/* Penalty badge */
+.penalty-badge{
+  position:absolute;top:calc(max(50px,env(safe-area-inset-top,50px)) + 68px);
+  right:14px;z-index:101;
+  background:var(--danger);color:#fff;
+  border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;display:none;
+}
+.penalty-badge.show{display:block;}
+
+/* ── PANELS (shared) ── */
+.overlay{
+  position:absolute;inset:0;z-index:200;
+  display:none;align-items:flex-end;
+}
+.overlay.open{display:flex;}
+.backdrop{position:absolute;inset:0;background:rgba(0,0,0,.5);}
+.sheet{
+  position:relative;width:100%;
+  background:var(--panel);border-radius:24px 24px 0 0;
+  padding:20px 18px max(36px,calc(env(safe-area-inset-bottom,12px)+20px));
+  z-index:1;max-height:90vh;overflow-y:auto;
+}
+.handle{width:38px;height:4px;background:var(--muted);border-radius:2px;margin:0 auto 18px;}
+.sheet-title{font-size:20px;font-weight:700;text-align:center;margin-bottom:18px;}
+
+/* Outcome grid */
+.olabel{font-size:12px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;}
+.ogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px;}
+.ogrid-2{grid-template-columns:repeat(2,1fr);}
+.ogrid-4{grid-template-columns:repeat(4,1fr);}
+.obtn{
+  background:var(--panel2);border:2px solid transparent;border-radius:12px;
+  padding:12px 6px;color:var(--text);font-size:12px;font-weight:600;cursor:pointer;
+  text-align:center;transition:all .15s;font-family:inherit;
+}
+.obtn:active{opacity:.8;}
+.obtn.sel{border-color:var(--accent);background:rgba(74,222,128,.15);color:var(--accent);}
+.obtn .oi{font-size:20px;display:block;margin-bottom:3px;}
+.obtn.ob-danger{border-color:var(--danger);}
+.obtn.ob-danger.sel{border-color:var(--danger);background:rgba(239,68,68,.15);color:var(--danger);}
+
+/* Penalty info box */
+.penalty-info{
+  background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);
+  border-radius:10px;padding:10px 14px;margin-bottom:12px;
+  font-size:13px;color:#fca5a5;display:none;
+}
+.penalty-info.show{display:block;}
+
+/* Putts */
+.putt-row{display:flex;align-items:center;justify-content:center;gap:20px;margin:16px 0;}
+.putt-btn{
+  width:60px;height:60px;border-radius:50%;background:var(--panel2);
+  border:2px solid var(--border);color:var(--text);font-size:26px;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;
+}
+.putt-btn:active{background:var(--panel3);}
+.putt-n{font-size:52px;font-weight:800;color:var(--accent);min-width:72px;text-align:center;}
+
+/* Hole summary card */
+.sum-card{background:var(--panel2);border-radius:var(--r);padding:14px;margin-bottom:14px;}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+.sum-row:last-child{border-bottom:none;}
+.sum-lbl{color:var(--text2);font-size:14px;}
+.sum-val{font-size:14px;font-weight:700;}
+
+/* Score display */
+.score-big{text-align:center;margin-bottom:20px;}
+.score-n{font-size:52px;font-weight:800;color:var(--accent);}
+.score-meta{font-size:14px;color:var(--text2);margin-top:2px;}
+
+/* Tip box */
+.tip-box{
+  background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25);
+  border-radius:10px;padding:11px 14px;margin-bottom:14px;
+}
+.tip-lbl{font-size:11px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;margin-bottom:3px;}
+.tip-text{font-size:13px;color:var(--text2);line-height:1.5;}
+
+/* Hole nav grid */
+.hole-nav-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:14px;}
+
+/* ── SCREEN HEADER ── */
+.s-header{
+  background:rgba(10,31,18,.97);
+  padding:max(50px,env(safe-area-inset-top,50px)) 16px 14px;
+  display:flex;align-items:center;gap:12px;
+  position:sticky;top:0;z-index:10;
+}
+.back-btn{
+  background:var(--panel2);border:none;color:var(--text);
+  width:38px;height:38px;border-radius:10px;font-size:18px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-family:inherit;flex-shrink:0;
+}
+.s-title{font-size:20px;font-weight:700;flex:1;}
+.s-content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:32px;}
+
+/* ── SCORECARD ── */
+#s-scorecard{background:var(--bg);}
+.sc-table{width:100%;border-collapse:collapse;font-size:14px;}
+.sc-table th,.sc-table td{padding:11px 7px;text-align:center;border-bottom:1px solid rgba(255,255,255,.05);}
+.sc-table th{color:var(--text2);font-size:11px;font-weight:700;text-transform:uppercase;}
+.sc-table td:first-child{font-weight:700;color:var(--accent);}
+.c-eagle{color:#f59e0b;}
+.c-birdie{color:var(--accent);}
+.c-par{color:var(--text);}
+.c-bogey{color:#fb923c;}
+.c-double{color:#ef4444;}
+.c-worse{color:#dc2626;font-weight:800;}
+.c-current{background:rgba(74,222,128,.07);}
+
+/* ── ANALYTICS ── */
+#s-analytics{background:var(--bg);}
+.stat-card{background:var(--panel);border-radius:var(--r);padding:16px;margin:8px 14px;}
+.stat-card-title{font-size:11px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.6px;margin-bottom:12px;}
+.stat-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05);}
+.stat-row:last-child{border-bottom:none;}
+.stat-lbl{color:var(--text2);font-size:13px;flex:0 0 auto;}
+.stat-val{font-size:14px;font-weight:700;color:var(--accent);flex:0 0 auto;text-align:right;}
+.bar-wrap{flex:1;height:5px;background:var(--panel2);border-radius:3px;margin:0 10px;overflow:hidden;}
+.bar-fill{height:100%;background:var(--accent);border-radius:3px;}
+.tab-row{display:flex;gap:8px;padding:12px 14px 0;overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.tab-btn{
+  background:var(--panel2);border:1px solid var(--border);border-radius:20px;
+  padding:8px 16px;font-size:13px;font-weight:600;color:var(--text2);
+  cursor:pointer;white-space:nowrap;font-family:inherit;border:1px solid transparent;
+}
+.tab-btn.active{background:rgba(74,222,128,.15);color:var(--accent);border-color:var(--accent);}
+
+/* ── HISTORY ── */
+#s-history{background:var(--bg);}
+.round-card{
+  background:var(--panel);border-radius:var(--r);padding:16px;margin:8px 14px;
+  display:flex;justify-content:space-between;align-items:center;cursor:pointer;
+}
+.round-date{font-size:15px;font-weight:600;}
+.round-meta{font-size:12px;color:var(--text2);margin-top:3px;}
+.round-score{font-size:32px;font-weight:800;color:var(--accent);}
+.round-vsp{font-size:12px;color:var(--text2);text-align:right;margin-top:2px;}
+
+/* ── ROUND COMPLETE ── */
+#s-complete{background:var(--bg);align-items:center;justify-content:center;gap:0;}
+.complete-inner{padding:32px 24px;width:100%;display:flex;flex-direction:column;align-items:center;gap:14px;overflow-y:auto;}
+
+/* Empty state */
+.empty{padding:60px 24px;text-align:center;}
+.empty-icon{font-size:44px;margin-bottom:14px;}
+.empty-title{font-size:20px;font-weight:700;margin-bottom:8px;}
+.empty-body{font-size:14px;color:var(--text2);}
+
+/* Draw toolbar */
+.draw-bar{
+  position:absolute;top:calc(max(50px,env(safe-area-inset-top,50px)) + 68px);
+  left:14px;right:14px;z-index:102;
+  background:rgba(10,31,18,.95);backdrop-filter:blur(10px);
+  border:1px solid var(--border);border-radius:var(--r);
+  padding:10px;display:none;
+  flex-wrap:wrap;gap:7px;
+}
+.draw-bar.show{display:flex;}
+.dbtn{
+  background:var(--panel2);border:2px solid transparent;border-radius:8px;
+  padding:8px 12px;font-size:12px;font-weight:600;color:var(--text2);
+  cursor:pointer;font-family:inherit;
+}
+.dbtn.sel{border-color:var(--accent);color:var(--accent);}
+.dbtn.clear-btn{color:var(--danger);}
+.dbtn.done-btn{background:var(--accent);color:#0a1f12;border-color:var(--accent);}
+
+/* Leaflet overrides */
+.leaflet-control-attribution{background:rgba(0,0,0,.45)!important;color:rgba(255,255,255,.5)!important;font-size:9px!important;}
+.leaflet-control-zoom a{background:var(--panel)!important;color:var(--text)!important;border-color:var(--border)!important;}
+
+/* Textarea */
+.ta{
+  width:100%;background:var(--panel2);border:1px solid var(--border);
+  border-radius:10px;padding:13px;color:var(--text);font-size:14px;
+  font-family:inherit;resize:none;min-height:110px;outline:none;
+}
+
+/* Toast */
+.toast{
+  position:fixed;top:calc(max(50px,env(safe-area-inset-top,50px)) + 80px);
+  left:50%;transform:translateX(-50%);
+  background:rgba(74,222,128,.9);color:#0a1f12;
+  border-radius:20px;padding:10px 20px;font-size:14px;font-weight:700;
+  z-index:999;pointer-events:none;opacity:0;transition:opacity .3s;white-space:nowrap;
+}
+.toast.show{opacity:1;}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     HOME
+═══════════════════════════════════════════ -->
+<div class="screen active" id="s-home">
+  <div class="logo">⛳</div>
+  <div class="app-name">Caddie</div>
+  <div class="app-sub">Your personal golf tracker</div>
+  <button class="btn btn-p" onclick="goSetup()">Start New Round</button>
+  <button class="btn btn-s" onclick="goHistory()">📋 Round History</button>
+  <button class="btn btn-s" onclick="goAnalytics()">📊 My Stats</button>
+  <div id="home-last"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     ROUND SETUP
+═══════════════════════════════════════════ -->
+<div class="screen" id="s-setup">
+  <div class="setup-inner">
+    <div class="setup-title">Where are you playing?</div>
+    <div class="course-card selected" id="card-dt" onclick="selectCourse('dore-totley')">
+      <div class="course-card-name">⭐ Dore &amp; Totley GC</div>
+      <div class="course-card-meta">Par 72 · 6,763 yds · Sheffield</div>
+    </div>
+    <div class="course-card" id="card-other" onclick="selectCourse('other')">
+      <div class="course-card-name">🗺 Other / Visitor Course</div>
+      <div class="course-card-meta">Use GPS location · Research mode</div>
+    </div>
+    <div id="other-fields" style="display:none;width:100%;max-width:340px;gap:10px;flex-direction:column;margin-top:4px;">
+      <input class="input-field" id="other-name" type="text" placeholder="Course name e.g. Hallamshire GC">
+      <input class="input-field" id="other-par" type="number" placeholder="Course par (e.g. 72)" min="60" max="80">
+      <button class="btn btn-s btn-sm" onclick="researchCourse()" style="max-width:none;">🔍 Research this course</button>
+    </div>
+    <button class="btn btn-p" id="start-btn" onclick="startRound()" style="margin-top:8px;">⛳ Start Round</button>
+    <button class="btn btn-s" onclick="showScreen('s-home')">← Back</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     ROUND (MAP)
+═══════════════════════════════════════════ -->
+<div class="screen" id="s-round">
+  <div id="map"></div>
+
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-hole" id="hud-hole">1</div>
+    <div class="hud-info">
+      <div class="hud-main" id="hud-main">Par 5 · 525 yds</div>
+      <div class="hud-sub" id="hud-sub">SI 7 · Dore &amp; Totley</div>
+    </div>
+    <div class="hud-shots" onclick="goScorecard()">
+      <div class="hud-shots-n" id="hud-shots-n">0</div>
+      <div class="hud-shots-l">shots</div>
+    </div>
+  </div>
+
+  <!-- Penalty badge -->
+  <div class="penalty-badge" id="pen-badge">+0 pen</div>
+
+  <!-- Tap prompt -->
+  <div class="tap-prompt" id="tap-prompt">Tap map to place shot</div>
+
+  <!-- Mode banner -->
+  <div class="mode-banner measure" id="mode-banner">📏 Tap two points to measure</div>
+
+  <!-- Draw bar -->
+  <div class="draw-bar" id="draw-bar">
+    <div style="width:100%;font-size:11px;color:var(--text2);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Draw course shapes</div>
+    <button class="dbtn" id="db-fairway" onclick="setDrawType('fairway')" style="background:rgba(34,197,94,.25);border-color:#22c55e;color:#4ade80;">🌿 Fairway</button>
+    <button class="dbtn" id="db-green" onclick="setDrawType('green')" style="background:rgba(74,222,128,.3);border-color:#4ade80;color:#4ade80;">🏌 Green</button>
+    <button class="dbtn" id="db-bunker" onclick="setDrawType('bunker')" style="background:rgba(217,119,6,.25);border-color:#d97706;color:#d97706;">⛱ Bunker</button>
+    <button class="dbtn" id="db-ob" onclick="setDrawType('ob')" style="background:rgba(239,68,68,.15);border-color:#ef4444;color:#ef4444;">❌ OB</button>
+    <button class="dbtn clear-btn" onclick="clearCurrentDrawing()">✕ Clear</button>
+    <button class="dbtn done-btn" onclick="toggleDraw()">✓ Done</button>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar" id="main-toolbar">
+    <button class="btn btn-s" onclick="showHoleNav()" style="font-size:22px;padding:13px 0;">☰</button>
+    <button class="btn btn-s" id="btn-measure" onclick="toggleMeasure()">📏</button>
+    <button class="btn btn-s" id="btn-pin" onclick="togglePin()">🚩 Pin</button>
+    <button class="btn btn-s" id="btn-draw" onclick="toggleDraw()">✏️</button>
+    <button class="btn btn-p" onclick="finishHole()">✓ Done</button>
+  </div>
+
+  <!-- ── SHOT PANEL ── -->
+  <div class="overlay" id="shot-panel">
+    <div class="backdrop" onclick="cancelShot()"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-title" id="sp-title">Shot 1 · Result?</div>
+
+      <!-- Caddie tip -->
+      <div class="tip-box" id="sp-tip" style="display:none">
+        <div class="tip-lbl">🎙️ Caddie Note</div>
+        <div class="tip-text" id="sp-tip-text"></div>
+      </div>
+
+      <!-- Result -->
+      <div class="olabel">Where did it end up?</div>
+      <div class="ogrid" id="lie-grid">
+        <button class="obtn" data-lie="fairway" onclick="selLie(this)"><span class="oi">🌿</span>Fairway</button>
+        <button class="obtn" data-lie="rough" onclick="selLie(this)"><span class="oi">🌾</span>Rough</button>
+        <button class="obtn" data-lie="bunker" onclick="selLie(this)"><span class="oi">⛱️</span>Bunker</button>
+        <button class="obtn" data-lie="green" onclick="selLie(this)"><span class="oi">🏌️</span>On Green</button>
+        <button class="obtn" data-lie="hazard" onclick="selLie(this)"><span class="oi">💧</span>Hazard</button>
+        <button class="obtn ob-danger" data-lie="ob" onclick="selLie(this)"><span class="oi">❌</span>OB / Lost</button>
+        <button class="obtn ob-danger" data-lie="unplayable" onclick="selLie(this)"><span class="oi">🚫</span>Unplayable</button>
+        <button class="obtn" data-lie="holed" onclick="selLie(this)"><span class="oi">🎯</span>Holed Out!</button>
+      </div>
+
+      <!-- Penalty info -->
+      <div class="penalty-info" id="pen-info">
+        ⚠️ <strong>+1 penalty stroke added.</strong> <span id="pen-info-text">Drop and continue from the nearest point of relief.</span>
+      </div>
+
+      <!-- Direction (rough/bunker) -->
+      <div id="dir-group" style="display:none;">
+        <div class="olabel" id="dir-label">Miss direction</div>
+        <div class="ogrid ogrid-4" id="dir-grid">
+          <button class="obtn" data-dir="left" onclick="selDir(this)"><span class="oi">◀</span>Left</button>
+          <button class="obtn" data-dir="short" onclick="selDir(this)" id="dir-short" style="display:none;"><span class="oi">↙</span>Short</button>
+          <button class="obtn" data-dir="centre" onclick="selDir(this)"><span class="oi">▲</span>Centre</button>
+          <button class="obtn" data-dir="long" onclick="selDir(this)" id="dir-long" style="display:none;"><span class="oi">↗</span>Long</button>
+          <button class="obtn" data-dir="right" onclick="selDir(this)"><span class="oi">▶</span>Right</button>
+        </div>
+      </div>
+
+      <button class="btn btn-p" onclick="saveShot()" style="margin-top:14px;max-width:none;">Save Shot</button>
+      <button class="btn btn-s btn-sm" onclick="cancelShot()" style="max-width:none;margin-top:8px;">Cancel</button>
+    </div>
+  </div>
+
+  <!-- ── FINISH HOLE PANEL ── -->
+  <div class="overlay" id="finish-panel">
+    <div class="backdrop"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-title" id="fp-title">Hole 1 Complete</div>
+
+      <div class="sum-card">
+        <div class="sum-row"><span class="sum-lbl">Tee shot</span><span class="sum-val" id="fp-tee">—</span></div>
+        <div class="sum-row"><span class="sum-lbl">GIR</span><span class="sum-val" id="fp-gir">—</span></div>
+        <div class="sum-row"><span class="sum-lbl">Shots played</span><span class="sum-val" id="fp-shots">—</span></div>
+        <div class="sum-row" id="fp-pen-row" style="display:none;"><span class="sum-lbl" style="color:#fca5a5;">Penalty strokes</span><span class="sum-val" style="color:var(--danger);" id="fp-pen">0</span></div>
+      </div>
+
+      <div class="olabel">Putts</div>
+      <div class="putt-row">
+        <button class="putt-btn" onclick="adjPutts(-1)">−</button>
+        <div class="putt-n" id="putt-n">2</div>
+        <button class="putt-btn" onclick="adjPutts(1)">+</button>
+      </div>
+
+      <div class="score-big">
+        <div class="olabel" style="text-align:center;">Score</div>
+        <div class="score-n" id="score-n">5</div>
+        <div class="score-meta" id="score-meta">+1 · Bogey</div>
+      </div>
+
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-s" onclick="openNotes()" style="flex:0 0 52px;max-width:none;padding:18px 0;font-size:20px;">📝</button>
+        <button class="btn btn-p" id="next-btn" onclick="nextHole()" style="flex:1;max-width:none;">Next Hole →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── HOLE NAV PANEL ── -->
+  <div class="overlay" id="hn-panel">
+    <div class="backdrop" onclick="closeOverlay('hn-panel')"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-title">Go to Hole</div>
+      <div class="hole-nav-grid" id="hn-grid"></div>
+      <button class="btn btn-s" onclick="goScorecard()" style="max-width:none;margin-bottom:8px;">📋 Scorecard</button>
+      <button class="btn btn-d" onclick="confirmEnd()" style="max-width:none;">End Round</button>
+    </div>
+  </div>
+
+  <!-- ── NOTES PANEL ── -->
+  <div class="overlay" id="notes-panel">
+    <div class="backdrop" onclick="closeOverlay('notes-panel')"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-title">Caddie Notes — Hole <span id="notes-hole-n">1</span></div>
+      <div class="olabel">These notes appear as reminders on future rounds</div>
+      <textarea class="ta" id="notes-ta" placeholder="e.g. Plays 10 yards longer uphill. Aim left of the bunker. Avoid right side OB all the way down..."></textarea>
+      <button class="btn btn-p" onclick="saveNote()" style="margin-top:12px;max-width:none;">Save Notes</button>
+    </div>
+  </div>
+
+  <!-- ── VISITOR STRATEGY PANEL ── -->
+  <div class="overlay" id="strategy-panel">
+    <div class="backdrop" onclick="closeOverlay('strategy-panel')"></div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="sheet-title">Course Strategy — Hole <span id="strat-hole-n">1</span></div>
+      <div class="tip-box">
+        <div class="tip-lbl">🎙️ Visitor Tips</div>
+        <div class="tip-text" id="strat-tip">No notes yet for this hole. Add some after playing it!</div>
+      </div>
+      <div class="olabel">Add/Edit notes for this hole</div>
+      <textarea class="ta" id="strat-ta" placeholder="Add hole notes..."></textarea>
+      <button class="btn btn-p" onclick="saveStratNote()" style="margin-top:12px;max-width:none;">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     SCORECARD
+═══════════════════════════════════════════ -->
+<div class="screen" id="s-scorecard">
+  <div class="s-header">
+    <button class="back-btn" onclick="goRound()">←</button>
+    <div class="s-title">Scorecard</div>
+    <div id="sc-total" style="font-size:20px;font-weight:800;color:var(--accent);">—</div>
+  </div>
+  <div class="s-content">
+    <table class="sc-table">
+      <thead><tr>
+        <th>Hole</th><th>Par</th><th>Yds</th><th>SI</th><th>Score</th><th>Putts</th>
+      </tr></thead>
+      <tbody id="sc-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     ROUND COMPLETE
+═══════════════════════════════════════════ -->
+<div class="screen" id="s-complete">
+  <div class="complete-inner" style="overflow-y:auto;">
+    <div style="font-size:52px;">🏆</div>
+    <div style="font-size:20px;font-weight:700;">Round Complete!</div>
+    <div style="font-size:72px;font-weight:800;color:var(--accent);" id="cmp-score">—</div>
+    <div style="font-size:18px;color:var(--text2);" id="cmp-vsp">—</div>
+    <div style="width:100%;background:var(--panel);border-radius:var(--r);padding:18px;" id="cmp-stats"></div>
+    <button class="btn btn-p" onclick="showScreen('s-home')" style="max-width:320px;">🏠 Home</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     HISTORY
+═══════════════════════════════════════════ -->
+<div class="screen" id="s-history">
+  <div class="s-header">
+    <button class="back-btn" onclick="showScreen('s-home')">←</button>
+    <div class="s-title">Round History</div>
+  </div>
+  <div class="s-content" id="history-body"></div>
+</div>
+
+<!-- ═══════════════════════════════════════════
+     ANALYTICS
+═══════════════════════════════════════════ -->
+<div class="screen" id="s-analytics">
+  <div class="s-header">
+    <button class="back-btn" onclick="showScreen('s-home')">←</button>
+    <div class="s-title">My Stats</div>
+  </div>
+  <div class="tab-row" id="analytics-tabs"></div>
+  <div class="s-content" id="analytics-body" style="flex:1;"></div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════════════
+// COURSE DATA
+// ══════════════════════════════════════════════════════════
+
+const DT = {
+  id: 'dore-totley',
+  name: "Dore & Totley GC",
+  center: [53.3073, -1.5003],
+  zoom: 17,
+  par: 72,
+  holes: [
+    {n:1,  par:5, yards:525, si:7},
+    {n:2,  par:4, yards:432, si:3},
+    {n:3,  par:3, yards:144, si:17},
+    {n:4,  par:5, yards:482, si:11},
+    {n:5,  par:3, yards:168, si:15},
+    {n:6,  par:4, yards:421, si:5},
+    {n:7,  par:4, yards:353, si:13},
+    {n:8,  par:4, yards:408, si:1},
+    {n:9,  par:5, yards:519, si:9},
+    {n:10, par:4, yards:349, si:18},
+    {n:11, par:4, yards:473, si:2},
+    {n:12, par:4, yards:385, si:12},
+    {n:13, par:4, yards:383, si:14},
+    {n:14, par:4, yards:421, si:4},
+    {n:15, par:4, yards:387, si:10},
+    {n:16, par:3, yards:128, si:16},
+    {n:17, par:4, yards:368, si:8},
+    {n:18, par:4, yards:417, si:6},
+  ]
+};
+
+// Approximate tee positions for auto-centering at D&T
+// Calibrate by long-pressing the map while on each hole
+const DT_APPROX = [
+  null,
+  [53.3068,-1.4985],[53.3060,-1.4977],[53.3054,-1.4993],
+  [53.3047,-1.5008],[53.3041,-1.5020],[53.3050,-1.5030],
+  [53.3062,-1.5033],[53.3072,-1.5022],[53.3080,-1.5012],
+  [53.3088,-1.5002],[53.3096,-1.4990],[53.3091,-1.4973],
+  [53.3082,-1.4960],[53.3072,-1.4952],[53.3064,-1.4960],
+  [53.3058,-1.4970],[53.3065,-1.4978],[53.3073,-1.4988],
+];
+
+// ══════════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════════
+
+let map = null;
+let mapReady = false;
+
+const S = {
+  course: null,       // course object (DT or custom)
+  round: null,        // active round
+  hole: 1,            // current hole number (1-18)
+  shotMarkers: [],
+  pinMarker: null,
+  drawMarkers: [],
+  drawPolygons: [],   // saved shapes on map (Leaflet layers)
+  tempPolyline: null,
+  drawPoints: [],
+  drawType: 'fairway',
+  measurePts: [],
+  measureLine: null,
+  pending: null,      // {latlng, shotN}
+  selLie: null,
+  selDir: null,
+  putts: 2,
+  mode: 'normal',     // normal | measure | pin | draw
+};
+
+// ══════════════════════════════════════════════════════════
+// STORAGE
+// ══════════════════════════════════════════════════════════
+
+const LS = {
+  get: k => { try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null} },
+  set: (k,v) => localStorage.setItem(k,JSON.stringify(v)),
+};
+
+function getRounds()   { return LS.get('g_rounds') || []; }
+function setRounds(r)  { LS.set('g_rounds', r); }
+function getNotes()    { return LS.get('g_notes') || {}; }
+function setNotes(n)   { LS.set('g_notes', n); }
+function getShapes()   { return LS.get('g_shapes') || {}; }
+function setShapes(s)  { LS.set('g_shapes', s); }
+function getHolePos()  { return LS.get('g_hpos') || {}; }
+function setHolePos(p) { LS.set('g_hpos', p); }
+
+function getNote(courseId, holeN) {
+  const n = getNotes();
+  return (n[courseId]||{})[holeN] || '';
+}
+function setNote(courseId, holeN, text) {
+  const n = getNotes();
+  if(!n[courseId]) n[courseId]={};
+  n[courseId][holeN] = text;
+  setNotes(n);
+}
+
+function getHoleCenter(courseId, holeN) {
+  const p = getHolePos();
+  return (p[courseId]||{})[holeN] || null;
+}
+function setHoleCenter(courseId, holeN, latlng) {
+  const p = getHolePos();
+  if(!p[courseId]) p[courseId]={};
+  p[courseId][holeN] = latlng;
+  setHolePos(p);
+}
+
+// ══════════════════════════════════════════════════════════
+// SCREENS
+// ══════════════════════════════════════════════════════════
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goRound()     { showScreen('s-round'); }
+function goScorecard() { renderScorecard(); showScreen('s-scorecard'); }
+function goHistory()   { renderHistory(); showScreen('s-history'); }
+function goAnalytics() { renderAnalytics(); showScreen('s-analytics'); }
+function goSetup()     { showScreen('s-setup'); }
+
+// ══════════════════════════════════════════════════════════
+// SETUP / COURSE SELECTION
+// ══════════════════════════════════════════════════════════
+
+let selectedCourse = 'dore-totley';
+
+function selectCourse(id) {
+  selectedCourse = id;
+  document.getElementById('card-dt').classList.toggle('selected', id==='dore-totley');
+  document.getElementById('card-other').classList.toggle('selected', id==='other');
+  const of = document.getElementById('other-fields');
+  of.style.display = id==='other' ? 'flex' : 'none';
+}
+
+function researchCourse() {
+  const name = document.getElementById('other-name').value.trim();
+  if(!name){ toast('Enter a course name first'); return; }
+  const q = encodeURIComponent(`${name} golf course strategy guide hole by hole tips`);
+  window.open(`https://www.google.com/search?q=${q}`, '_blank');
+}
+
+function startRound() {
+  let course;
+  if(selectedCourse === 'dore-totley') {
+    course = DT;
+  } else {
+    const name = (document.getElementById('other-name').value.trim()) || 'Visitor Course';
+    const par  = parseInt(document.getElementById('other-par').value)||72;
+    course = buildGenericCourse(name, par);
+  }
+
+  S.course = course;
+  S.hole = 1;
+  S.round = {
+    id: Date.now()+'',
+    date: new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),
+    dateISO: new Date().toISOString().split('T')[0],
+    courseId: course.id,
+    courseName: course.name,
+    coursePar: course.par,
+    holes: course.holes.map(h => ({
+      n: h.n, par: h.par, yards: h.yards||0, si: h.si||h.n,
+      shots:[], putts:null, score:null, penalties:0,
+      pinLat:null, pinLng:null,
+    })),
+  };
+
+  showScreen('s-round');
+  if(!mapReady) initMap(); else navigateTo(1);
+}
+
+function buildGenericCourse(name, totalPar) {
+  const id = 'visitor-' + Date.now();
+  const par4s = totalPar - 10; // rough split
+  const holes = Array.from({length:18}, (_,i)=>{
+    const n = i+1;
+    let par = 4;
+    if(n===1||n===9||n===10||n===18) par=5;
+    if(n===3||n===7||n===12||n===16) par=3;
+    return {n, par, yards:0, si:n};
+  });
+  return {id, name, center:null, zoom:16, par:totalPar, holes};
+}
+
+// ══════════════════════════════════════════════════════════
+// MAP
+// ══════════════════════════════════════════════════════════
+
+function initMap() {
+  mapReady = true;
+  const center = S.course.center || [53.3073,-1.5003];
+
+  map = L.map('map', {
+    center, zoom: S.course.zoom||16,
+    zoomControl:true, tap:true,
+  });
+
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+    attribution:'Tiles &copy; Esri', maxZoom:20,
+  }).addTo(map);
+
+  map.zoomControl.setPosition('bottomright');
+  map.on('click', onMapClick);
+
+  // Long press = set hole position
+  let pressTimer;
+  map.on('mousedown touchstart', e => {
+    pressTimer = setTimeout(()=>{
+      const ll = e.latlng || (e.touches?.[0] && map.layerPointToLatLng(map.mouseEventToLayerPoint(e.touches[0])));
+      if(ll) {
+        setHoleCenter(S.course.id, S.hole, [ll.lat, ll.lng]);
+        toast(`Hole ${S.hole} position saved`);
+      }
+    }, 700);
+  });
+  map.on('mouseup touchend', ()=>clearTimeout(pressTimer));
+
+  loadSavedShapes();
+  navigateTo(1);
+}
+
+function onMapClick(e) {
+  if(S.mode==='measure'){ handleMeasure(e.latlng); return; }
+  if(S.mode==='pin'){     placePinAt([e.latlng.lat,e.latlng.lng]); togglePin(); return; }
+  if(S.mode==='draw'){    handleDraw(e.latlng); return; }
+
+  // Normal: place shot
+  const hd = curHole();
+  const shotN = hd.shots.length + 1;
+  S.pending = {latlng:e.latlng, shotN};
+  openShotPanel(shotN);
+}
+
+// ── NAVIGATE TO HOLE ──────────────────────────────────────
+function navigateTo(n) {
+  S.hole = n;
+  clearShots();
+  clearMeasure();
+  exitAllModes();
+
+  const hd = curHole();
+  hd.shots.forEach(sh=>addShotMarker(sh));
+
+  // Center map
+  const saved = getHoleCenter(S.course.id, n);
+  let center = saved;
+  if(!center && S.course.id==='dore-totley') center = DT_APPROX[n];
+  if(!center && S.course.center) center = S.course.center;
+  if(center) map.setView(center, 17);
+  else {
+    // Visitor: use device GPS
+    if(navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(pos=>{
+        map.setView([pos.coords.latitude,pos.coords.longitude],17);
+      });
+    }
+  }
+
+  if(hd.pinLat) placePinAt([hd.pinLat,hd.pinLng],false);
+  else if(S.pinMarker){ map.removeLayer(S.pinMarker); S.pinMarker=null; }
+
+  loadShapesForHole(n);
+  updateHUD();
+}
+
+// ══════════════════════════════════════════════════════════
+// SHOT PANEL
+// ══════════════════════════════════════════════════════════
+
+function openShotPanel(shotN) {
+  S.selLie = null; S.selDir = null;
+  document.querySelectorAll('.obtn').forEach(b=>b.classList.remove('sel'));
+  document.getElementById('dir-group').style.display = 'none';
+  document.getElementById('pen-info').classList.remove('show');
+
+  const h = S.course.holes[S.hole-1];
+  document.getElementById('sp-title').textContent = `Shot ${shotN} · Result?`;
+
+  // Caddie tip
+  const note = getNote(S.course.id, S.hole);
+  const tipEl = document.getElementById('sp-tip');
+  if(note && shotN===1) {
+    document.getElementById('sp-tip-text').textContent = note;
+    tipEl.style.display='block';
+  } else {
+    tipEl.style.display='none';
+  }
+
+  openOverlay('shot-panel');
+}
+
+function selLie(btn) {
+  document.querySelectorAll('#lie-grid .obtn').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel');
+  S.selLie = btn.dataset.lie;
+
+  // Show/hide direction
+  const showDir = ['rough','bunker'].includes(S.selLie);
+  document.getElementById('dir-group').style.display = showDir ? 'block' : 'none';
+
+  if(showDir) {
+    // For approach shots (shot 2+, or par 3 shot 1) show short/long too
+    const hd = curHole();
+    const h = S.course.holes[S.hole-1];
+    const isApproach = hd.shots.length >= 1 || h.par===3;
+    document.getElementById('dir-short').style.display = isApproach ? '' : 'none';
+    document.getElementById('dir-long').style.display  = isApproach ? '' : 'none';
+    // Update grid cols
+    document.getElementById('dir-grid').className = isApproach ? 'ogrid ogrid-4' : 'ogrid ogrid-4';
+  }
+
+  // Penalty info
+  const ispen = ['hazard','ob','unplayable'].includes(S.selLie);
+  const penEl = document.getElementById('pen-info');
+  if(ispen) {
+    penEl.classList.add('show');
+    const texts = {
+      hazard: 'Drop with 1 penalty stroke.',
+      ob: 'Stroke & distance. Replay from same spot — playing 3.',
+      unplayable: 'Take unplayable relief with 1 penalty stroke.',
+    };
+    document.getElementById('pen-info-text').textContent = texts[S.selLie]||'';
+  } else {
+    penEl.classList.remove('show');
+  }
+
+  // Reset direction
+  document.querySelectorAll('#dir-grid .obtn').forEach(b=>b.classList.remove('sel'));
+  S.selDir = null;
+}
+
+function selDir(btn) {
+  document.querySelectorAll('#dir-grid .obtn').forEach(b=>b.classList.remove('sel'));
+  btn.classList.add('sel');
+  S.selDir = btn.dataset.dir;
+}
+
+function saveShot() {
+  if(!S.selLie){ toast('Select a result first'); return; }
+  const hd = curHole();
+
+  const shot = {
+    n: S.pending.shotN,
+    lat: S.pending.latlng.lat,
+    lng: S.pending.latlng.lng,
+    lie: S.selLie,
+    dir: S.selDir,
+  };
+
+  // Penalty
+  if(['hazard','ob','unplayable'].includes(shot.lie)) {
+    hd.penalties = (hd.penalties||0) + 1;
+  }
+
+  hd.shots.push(shot);
+  addShotMarker(shot);
+  closeOverlay('shot-panel');
+  updateHUD();
+  updatePenBadge();
+
+  // Auto-finish if holed
+  if(shot.lie==='holed') setTimeout(finishHole, 400);
+}
+
+function cancelShot() {
+  S.pending = null;
+  closeOverlay('shot-panel');
+}
+
+// ══════════════════════════════════════════════════════════
+// SHOT MARKERS
+// ══════════════════════════════════════════════════════════
+
+function addShotMarker(shot) {
+  const bad  = ['ob','hazard','unplayable','water'].includes(shot.lie);
+  const bunk = shot.lie==='bunker';
+  const grn  = shot.lie==='green' || shot.lie==='holed';
+  const bg   = bad ? '#ef4444' : bunk ? '#d97706' : grn ? '#22c55e' : '#4ade80';
+  const fg   = bad ? '#fff' : '#0a1f12';
+  const icon = L.divIcon({
+    className:'',
+    html:`<div style="width:28px;height:28px;background:${bg};border:2px solid #fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:${fg};box-shadow:0 2px 6px rgba(0,0,0,.45)">${shot.n}</div>`,
+    iconSize:[28,28], iconAnchor:[14,14],
+  });
+  const m = L.marker([shot.lat,shot.lng],{icon}).addTo(map);
+  S.shotMarkers.push(m);
+}
+
+function clearShots() {
+  S.shotMarkers.forEach(m=>map.removeLayer(m));
+  S.shotMarkers=[];
+}
+
+// ══════════════════════════════════════════════════════════
+// PIN
+// ══════════════════════════════════════════════════════════
+
+function placePinAt(latlng, save=true) {
+  if(S.pinMarker) map.removeLayer(S.pinMarker);
+  const icon = L.divIcon({
+    className:'',
+    html:`<div style="font-size:26px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));">🚩</div>`,
+    iconSize:[26,26], iconAnchor:[4,26],
+  });
+  S.pinMarker = L.marker(latlng,{icon}).addTo(map);
+  if(save && S.round) {
+    const hd = curHole();
+    hd.pinLat = latlng[0]; hd.pinLng = latlng[1];
+  }
+}
+
+function togglePin() {
+  if(S.mode==='pin') exitAllModes();
+  else {
+    exitAllModes();
+    S.mode='pin';
+    const btn=document.getElementById('btn-pin');
+    btn.style.background='rgba(168,85,247,.3)';
+    btn.style.borderColor='#a855f7';
+    showBanner('pin','🚩 Tap to move pin');
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+// MEASURE
+// ══════════════════════════════════════════════════════════
+
+function toggleMeasure() {
+  if(S.mode==='measure') exitAllModes();
+  else {
+    exitAllModes();
+    S.mode='measure';
+    const btn=document.getElementById('btn-measure');
+    btn.style.background='rgba(59,130,246,.3)';
+    btn.style.borderColor='#3b82f6';
+    showBanner('measure','📏 Tap two points to measure');
+  }
+}
+
+function handleMeasure(ll) {
+  if(S.measurePts.length>=2) clearMeasure();
+  const dot = L.circleMarker(ll,{radius:5,color:'#3b82f6',fillColor:'#3b82f6',fillOpacity:1,weight:2,stroke:true}).addTo(map);
+  S.measurePts.push({ll,dot});
+  if(S.measurePts.length===2) {
+    const d = S.measurePts[0].ll.distanceTo(S.measurePts[1].ll);
+    const yards = Math.round(d*1.09361);
+    S.measureLine = L.polyline([S.measurePts[0].ll,S.measurePts[1].ll],{color:'#3b82f6',weight:2,dashArray:'5,5'}).addTo(map);
+    showBanner('measure',`📏 ${yards} yards`);
+  }
+}
+
+function clearMeasure() {
+  S.measurePts.forEach(p=>map.removeLayer(p.dot));
+  S.measurePts=[];
+  if(S.measureLine){map.removeLayer(S.measureLine);S.measureLine=null;}
+}
+
+// ══════════════════════════════════════════════════════════
+// DRAW (Course shapes)
+// ══════════════════════════════════════════════════════════
+
+const DRAW_STYLES = {
+  fairway: {color:'#22c55e',fill:'rgba(34,197,94,0.25)'},
+  green:   {color:'#4ade80',fill:'rgba(74,222,128,0.35)'},
+  bunker:  {color:'#d97706',fill:'rgba(217,119,6,0.3)'},
+  ob:      {color:'#ef4444',fill:'rgba(239,68,68,0.15)'},
+};
+
+function toggleDraw() {
+  if(S.mode==='draw') {
+    exitAllModes();
+    document.getElementById('draw-bar').classList.remove('show');
+  } else {
+    exitAllModes();
+    S.mode='draw';
+    S.drawType='fairway';
+    document.getElementById('draw-bar').classList.add('show');
+    showBanner('draw','✏️ Tap to draw · Double-tap to close shape');
+    document.getElementById('btn-draw').style.background='rgba(239,68,68,.2)';
+  }
+}
+
+function setDrawType(t) {
+  S.drawType = t;
+  document.querySelectorAll('.dbtn[id^="db-"]').forEach(b=>{
+    b.style.fontWeight = b.id==='db-'+t ? '800' : '600';
+    b.style.opacity = b.id==='db-'+t ? '1' : '.7';
+  });
+  toast(t.charAt(0).toUpperCase()+t.slice(1)+' selected');
+}
+
+let lastDrawClick = 0;
+
+function handleDraw(ll) {
+  const now = Date.now();
+  const isDblTap = now-lastDrawClick < 400;
+  lastDrawClick = now;
+
+  if(isDblTap && S.drawPoints.length>=3) {
+    closeShape();
+    return;
+  }
+
+  S.drawPoints.push(ll);
+  const dot = L.circleMarker(ll,{radius:4,color:'#fff',fillColor:'#fff',fillOpacity:1,weight:1}).addTo(map);
+  S.drawMarkers.push(dot);
+
+  if(S.tempPolyline) map.removeLayer(S.tempPolyline);
+  if(S.drawPoints.length>1) {
+    const st = DRAW_STYLES[S.drawType]||DRAW_STYLES.fairway;
+    S.tempPolyline = L.polyline(S.drawPoints,{color:st.color,weight:2,dashArray:'4,4'}).addTo(map);
+  }
+}
+
+function closeShape() {
+  if(S.drawPoints.length<3){clearCurrentDrawing();return;}
+  const st = DRAW_STYLES[S.drawType]||DRAW_STYLES.fairway;
+  const poly = L.polygon(S.drawPoints,{
+    color:st.color,weight:2,
+    fillColor:st.color,fillOpacity:0.25,
+  }).addTo(map);
+  S.drawPolygons.push(poly);
+
+  // Save to localStorage
+  const shapes = getShapes();
+  const key = `${S.course.id}-${S.hole}`;
+  if(!shapes[key]) shapes[key]=[];
+  shapes[key].push({type:S.drawType, points:S.drawPoints.map(ll=>[ll.lat,ll.lng])});
+  setShapes(shapes);
+
+  clearCurrentDrawing();
+  toast('Shape saved ✓');
+}
+
+function clearCurrentDrawing() {
+  S.drawMarkers.forEach(m=>map.removeLayer(m));
+  S.drawMarkers=[];
+  if(S.tempPolyline){map.removeLayer(S.tempPolyline);S.tempPolyline=null;}
+  S.drawPoints=[];
+}
+
+function loadSavedShapes() {
+  const shapes = getShapes();
+  // Load shapes for current hole
+  const key = `${S.course.id}-${S.hole}`;
+  (shapes[key]||[]).forEach(sh=>{
+    const st = DRAW_STYLES[sh.type]||DRAW_STYLES.fairway;
+    const poly = L.polygon(sh.points,{
+      color:st.color,weight:2,
+      fillColor:st.color,fillOpacity:0.25,
+    }).addTo(map);
+    S.drawPolygons.push(poly);
+  });
+}
+
+function loadShapesForHole(n) {
+  // Remove old shapes
+  S.drawPolygons.forEach(p=>map.removeLayer(p));
+  S.drawPolygons=[];
+  const shapes = getShapes();
+  const key = `${S.course.id}-${n}`;
+  (shapes[key]||[]).forEach(sh=>{
+    const st = DRAW_STYLES[sh.type]||DRAW_STYLES.fairway;
+    const poly = L.polygon(sh.points,{
+      color:st.color,weight:2,
+      fillColor:st.color,fillOpacity:0.25,
+    }).addTo(map);
+    S.drawPolygons.push(poly);
+  });
+}
+
+// ══════════════════════════════════════════════════════════
+// MODES
+// ══════════════════════════════════════════════════════════
+
+function exitAllModes() {
+  S.mode='normal';
+  hideBanner();
+  clearMeasure();
+  clearCurrentDrawing();
+  document.getElementById('draw-bar').classList.remove('show');
+  ['btn-measure','btn-pin','btn-draw'].forEach(id=>{
+    const b=document.getElementById(id);
+    if(b){b.style.background='';b.style.borderColor='';}
+  });
+}
+
+function showBanner(cls,txt) {
+  const el=document.getElementById('mode-banner');
+  el.className='mode-banner '+cls+' show';
+  el.textContent=txt;
+}
+function hideBanner() {
+  document.getElementById('mode-banner').classList.remove('show');
+}
+
+// ══════════════════════════════════════════════════════════
+// HUD
+// ══════════════════════════════════════════════════════════
+
+function updateHUD() {
+  const h = S.course.holes[S.hole-1];
+  const hd = curHole();
+  document.getElementById('hud-hole').textContent = S.hole;
+  document.getElementById('hud-main').textContent = `Par ${h.par} · ${h.yards||'—'} yds`;
+  document.getElementById('hud-sub').textContent = `SI ${h.si} · ${S.course.name}`;
+  document.getElementById('hud-shots-n').textContent = hd.shots.length;
+  updatePenBadge();
+}
+
+function updatePenBadge() {
+  const hd = curHole();
+  const p = hd.penalties||0;
+  const el = document.getElementById('pen-badge');
+  el.textContent = `+${p} pen`;
+  el.classList.toggle('show', p>0);
+}
+
+// ══════════════════════════════════════════════════════════
+// FINISH HOLE
+// ══════════════════════════════════════════════════════════
+
+function finishHole() {
+  exitAllModes();
+  const hd = curHole();
+  const h = S.course.holes[S.hole-1];
+
+  // Determine GIR
+  const girNeeded = h.par - 2;
+  const shotsBeforeGreen = hd.shots.filter(s=>s.lie!=='green'&&s.lie!=='holed').length;
+  const onGreen = hd.shots.some(s=>s.lie==='green'||s.lie==='holed');
+  const gir = onGreen && shotsBeforeGreen<=girNeeded;
+
+  // Tee shot description
+  const ts = hd.shots[0];
+  document.getElementById('fp-tee').textContent = ts ? fmtLie(ts.lie,ts.dir) : '—';
+  document.getElementById('fp-gir').textContent = gir ? '✅ Yes' : '❌ No';
+  document.getElementById('fp-shots').textContent = `${hd.shots.length}${hd.shots.some(s=>s.lie==='holed') ? ' (holed!)' : ''}`;
+
+  const pens = hd.penalties||0;
+  document.getElementById('fp-pen-row').style.display = pens>0 ? '' : 'none';
+  document.getElementById('fp-pen').textContent = pens;
+
+  // Putts default
+  const holed = hd.shots.some(s=>s.lie==='holed');
+  S.putts = holed ? 0 : 2;
+  document.getElementById('putt-n').textContent = S.putts;
+
+  document.getElementById('fp-title').textContent = `Hole ${S.hole} Complete`;
+  document.getElementById('next-btn').textContent = S.hole===18 ? '🏁 Finish Round' : 'Next Hole →';
+
+  updateScoreDisplay();
+  openOverlay('finish-panel');
+}
+
+function fmtLie(lie,dir) {
+  const m = {fairway:'Fairway ✅',rough:'Rough',bunker:'Bunker',green:'On Green',hazard:'Hazard 💧',ob:'OB / Lost ❌',unplayable:'Unplayable 🚫',holed:'Holed Out 🎯'};
+  let r = m[lie]||lie;
+  if(dir&&dir!=='centre') r+=` (${dir})`;
+  return r;
+}
+
+function adjPutts(d) {
+  S.putts = Math.max(0,Math.min(9,S.putts+d));
+  document.getElementById('putt-n').textContent = S.putts;
+  updateScoreDisplay();
+}
+
+function updateScoreDisplay() {
+  const hd = curHole();
+  const h = S.course.holes[S.hole-1];
+  const holed = hd.shots.some(s=>s.lie==='holed');
+  let score;
+  if(holed && S.putts===0) {
+    // Hole in one or chip-in
+    score = hd.shots.length + (hd.penalties||0);
+  } else {
+    score = hd.shots.length + S.putts + (hd.penalties||0);
+  }
+  const vs = score - h.par;
+  const labels = {'-4':'Condor','-3':'Albatross','-2':'Eagle','-1':'Birdie','0':'Par','1':'Bogey','2':'Double','3':'Triple+'};
+  const lbl = labels[vs+''] || (vs>0?`+${vs} over`:vs<0?`${vs} under`:'Par');
+  const sign = vs>0?`+${vs}`:vs<0?`${vs}`:'E';
+  document.getElementById('score-n').textContent = score;
+  document.getElementById('score-meta').textContent = `${sign} · ${lbl}`;
+  return score;
+}
+
+function nextHole() {
+  const hd = curHole();
+  hd.putts = S.putts;
+  const holed = hd.shots.some(s=>s.lie==='holed');
+  hd.score = hd.shots.length + S.putts + (hd.penalties||0);
+  if(holed && S.putts===0) hd.score = hd.shots.length + (hd.penalties||0);
+
+  closeOverlay('finish-panel');
+
+  if(S.hole===18) { endRound(); return; }
+  navigateTo(S.hole+1);
+  loadShapesForHole(S.hole);
+}
+
+function endRound() {
+  closeAllOverlays();
+  // Save current hole score if not yet done
+  const hd = curHole();
+  if(hd.shots.length>0 && hd.score===null) {
+    hd.putts = S.putts;
+    hd.score = hd.shots.length + S.putts + (hd.penalties||0);
+  }
+
+  const rounds = getRounds();
+  // Calculate totals
+  let total=0, totalPar=0;
+  S.round.holes.forEach(h=>{
+    total += h.score||0;
+    totalPar += h.par;
+  });
+  S.round.totalScore = total;
+  S.round.totalPar = totalPar;
+  S.round.vsPar = total - totalPar;
+
+  rounds.unshift(S.round);
+  setRounds(rounds);
+
+  renderComplete();
+  showScreen('s-complete');
+}
+
+function confirmEnd() {
+  if(confirm('End the round and save?')) { closeAllOverlays(); endRound(); }
+}
+
+// ══════════════════════════════════════════════════════════
+// HOLE NAV
+// ══════════════════════════════════════════════════════════
+
+function showHoleNav() {
+  const grid = document.getElementById('hn-grid');
+  grid.innerHTML='';
+  S.course.holes.forEach(h=>{
+    const hd = S.round.holes[h.n-1];
+    const done = hd.score!==null;
+    const cur = h.n===S.hole;
+    const btn = document.createElement('button');
+    btn.className = 'obtn'+(cur?' sel':'');
+    btn.style.padding='10px 4px';
+    btn.innerHTML = `<span class="oi" style="font-size:14px">${done?'✓':h.n}</span>${h.n}`;
+    btn.onclick = ()=>{ closeOverlay('hn-panel'); navigateTo(h.n); loadShapesForHole(h.n); };
+    grid.appendChild(btn);
+  });
+  openOverlay('hn-panel');
+}
+
+// ══════════════════════════════════════════════════════════
+// NOTES
+// ══════════════════════════════════════════════════════════
+
+function openNotes() {
+  closeOverlay('finish-panel');
+  document.getElementById('notes-hole-n').textContent = S.hole;
+  document.getElementById('notes-ta').value = getNote(S.course.id, S.hole);
+  openOverlay('notes-panel');
+}
+
+function saveNote() {
+  setNote(S.course.id, S.hole, document.getElementById('notes-ta').value.trim());
+  closeOverlay('notes-panel');
+  openOverlay('finish-panel');
+  toast('Notes saved ✓');
+}
+
+// Visitor strategy per hole
+function openStrategy() {
+  document.getElementById('strat-hole-n').textContent = S.hole;
+  const note = getNote(S.course.id, S.hole);
+  document.getElementById('strat-tip').textContent = note||'No notes yet for this hole.';
+  document.getElementById('strat-ta').value = note;
+  openOverlay('strategy-panel');
+}
+function saveStratNote() {
+  setNote(S.course.id, S.hole, document.getElementById('strat-ta').value.trim());
+  closeOverlay('strategy-panel');
+  toast('Strategy saved ✓');
+}
+
+// ══════════════════════════════════════════════════════════
+// SCORECARD
+// ══════════════════════════════════════════════════════════
+
+function renderScorecard() {
+  if(!S.round) return;
+  let html='', total=0;
+  S.round.holes.forEach(hd=>{
+    const done = hd.score!==null;
+    const cur = hd.n===S.hole;
+    const vs = done ? hd.score-hd.par : null;
+    const cl = vs===null?'':(vs<=-2?'c-eagle':vs===-1?'c-birdie':vs===0?'c-par':vs===1?'c-bogey':vs===2?'c-double':'c-worse');
+    total+=hd.score||0;
+    const penStr = hd.penalties>0 ? ` <span style="color:var(--danger);font-size:11px;">(+${hd.penalties}p)</span>` : '';
+    html+=`<tr class="${cur?'c-current':''}">
+      <td>${hd.n}</td><td>${hd.par}</td><td>${hd.yards||'—'}</td><td>${hd.si}</td>
+      <td class="${cl}">${done?hd.score+(hd.penalties>0?'*':''):(cur?'▶':'—')}</td>
+      <td>${done?hd.putts:'—'}</td>
+    </tr>`;
+  });
+  document.getElementById('sc-body').innerHTML=html;
+  document.getElementById('sc-total').textContent = total>0?total:'—';
+}
+
+// ══════════════════════════════════════════════════════════
+// ROUND COMPLETE
+// ══════════════════════════════════════════════════════════
+
+function renderComplete() {
+  const r = S.round;
+  const vs = r.vsPar;
+  document.getElementById('cmp-score').textContent = r.totalScore||'—';
+  const vsStr = vs===0?'Level par':vs>0?`+${vs} over par`:`${vs} under par`;
+  document.getElementById('cmp-vsp').textContent = vsStr;
+
+  const done = r.holes.filter(h=>h.score!==null);
+  const putts = done.reduce((s,h)=>s+(h.putts||0),0);
+  const par3s = r.holes.filter(h=>h.par>3);
+  const firs = par3s.filter(h=>h.shots[0]&&h.shots[0].lie==='fairway').length;
+  const girs = done.filter(h=>{
+    const g = h.par-2;
+    const btg = h.shots.filter(s=>s.lie!=='green'&&s.lie!=='holed').length;
+    return h.shots.some(s=>s.lie==='green'||s.lie==='holed') && btg<=g;
+  }).length;
+  const firPct = par3s.length?Math.round(100*firs/par3s.length):0;
+  const girPct = done.length?Math.round(100*girs/done.length):0;
+  const ap = done.length?(putts/done.length).toFixed(1):'—';
+
+  document.getElementById('cmp-stats').innerHTML=`
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)">
+      <span style="color:var(--text2)">Holes played</span><strong>${done.length}</strong></div>
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)">
+      <span style="color:var(--text2)">Fairways hit</span><strong style="color:var(--accent)">${firs}/${par3s.length} (${firPct}%)</strong></div>
+    <div style="display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)">
+      <span style="color:var(--text2)">Greens in reg</span><strong style="color:var(--accent)">${girs}/${done.length} (${girPct}%)</strong></div>
+    <div style="display:flex;justify-content:space-between;padding:9px 0">
+      <span style="color:var(--text2)">Avg putts/hole</span><strong style="color:var(--accent)">${ap}</strong></div>
+  `;
+}
+
+// ══════════════════════════════════════════════════════════
+// HISTORY
+// ══════════════════════════════════════════════════════════
+
+function renderHistory() {
+  const rounds = getRounds();
+  const el = document.getElementById('history-body');
+  if(!rounds.length) {
+    el.innerHTML='<div class="empty"><div class="empty-icon">📋</div><div class="empty-title">No rounds yet</div><div class="empty-body">Start a round to build your history.</div></div>';
+    return;
+  }
+  el.innerHTML = rounds.map((r,i)=>{
+    const vs = r.vsPar;
+    const vsStr = vs===0?'E':vs>0?`+${vs}`:vs+'';
+    return `<div class="round-card">
+      <div><div class="round-date">${r.date}</div><div class="round-meta">${r.courseName}</div></div>
+      <div><div class="round-score">${r.totalScore||'—'}</div><div class="round-vsp">${vsStr}</div></div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════════════
+// ANALYTICS
+// ══════════════════════════════════════════════════════════
+
+function renderAnalytics() {
+  const rounds = getRounds();
+  const tabsEl = document.getElementById('analytics-tabs');
+  const bodyEl = document.getElementById('analytics-body');
+
+  if(!rounds.length) {
+    tabsEl.innerHTML='';
+    bodyEl.innerHTML='<div class="empty"><div class="empty-icon">📊</div><div class="empty-title">No data yet</div><div class="empty-body">Play a few rounds to unlock your stats.</div></div>';
+    return;
+  }
+
+  // Build course list for tabs
+  const courses = [...new Set(rounds.map(r=>r.courseId))];
+  tabsEl.innerHTML = courses.map(c=>{
+    const name = rounds.find(r=>r.courseId===c)?.courseName||c;
+    return `<button class="tab-btn${c===courses[0]?' active':''}" onclick="showAnalyticsFor('${c}',this)">${name}</button>`;
+  }).join('');
+
+  showAnalyticsFor(courses[0]);
+}
+
+function showAnalyticsFor(courseId, btn) {
+  if(btn){
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  const rounds = getRounds().filter(r=>r.courseId===courseId);
+  const bodyEl = document.getElementById('analytics-body');
+  const courseName = rounds[0]?.courseName||courseId;
+  const holeCount = rounds[0]?.holes?.length||18;
+
+  // Per-hole stats
+  const hs = {};
+  for(let n=1;n<=holeCount;n++) hs[n]={rounds:0,score:0,putts:0,firs:0,firChances:0,gir:0,ml:0,mr:0,ms:0,mlong:0,pens:0};
+
+  rounds.forEach(r=>{
+    r.holes.forEach(h=>{
+      if(h.score===null||h.score===0) return;
+      const s=hs[h.n]; if(!s) return;
+      s.rounds++; s.score+=h.score; s.putts+=(h.putts||0); s.pens+=(h.penalties||0);
+      if(h.par>3){ s.firChances++;
+        if(h.shots[0]&&h.shots[0].lie==='fairway') s.firs++;
+        const ts=h.shots[0];
+        if(ts&&ts.lie!=='fairway'){
+          if(ts.dir==='left') s.ml++;
+          if(ts.dir==='right') s.mr++;
+          if(ts.dir==='short') s.ms++;
+          if(ts.dir==='long') s.mlong++;
+        }
+      }
+      const par = h.par;
+      const g = par-2;
+      const btg = h.shots.filter(sh=>sh.lie!=='green'&&sh.lie!=='holed').length;
+      if(h.shots.some(sh=>sh.lie==='green'||sh.lie==='holed')&&btg<=g) s.gir++;
+    });
+  });
+
+  // Overall
+  const totalRnds = rounds.length;
+  const avgScore = rounds.filter(r=>r.totalScore>0).reduce((s,r)=>s+r.totalScore,0)/(rounds.filter(r=>r.totalScore>0).length||1);
+  const avgVsPar = rounds.filter(r=>r.vsPar!=null).reduce((s,r)=>s+r.vsPar,0)/(rounds.filter(r=>r.vsPar!=null).length||1);
+
+  let html = `
+  <div class="stat-card">
+    <div class="stat-card-title">Summary — ${courseName}</div>
+    <div class="stat-row"><span class="stat-lbl">Rounds played</span><span class="stat-val">${totalRnds}</span></div>
+    <div class="stat-row"><span class="stat-lbl">Avg score</span><span class="stat-val">${avgScore.toFixed(1)}</span></div>
+    <div class="stat-row"><span class="stat-lbl">Avg vs par</span><span class="stat-val">${avgVsPar>=0?'+':''}${avgVsPar.toFixed(1)}</span></div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-card-title">Hole by Hole — Avg Score</div>
+  `;
+
+  for(let n=1;n<=holeCount;n++) {
+    const s=hs[n]; if(!s||!s.rounds) continue;
+    const h = (DT.holes[n-1]||{par:4});
+    const avg=(s.score/s.rounds).toFixed(1);
+    const vs=((s.score/s.rounds)-h.par).toFixed(1);
+    const vsSign=vs>0?'+':'';
+    const vsCol=vs>0?'#fb923c':'#4ade80';
+    const barPct=Math.min(100,(parseFloat(avg)/(h.par+3))*100);
+    html+=`<div class="stat-row">
+      <span class="stat-lbl" style="min-width:60px">H${n} (P${h.par})</span>
+      <div class="bar-wrap"><div class="bar-fill" style="width:${barPct}%"></div></div>
+      <span class="stat-val" style="min-width:72px">${avg} <span style="font-size:11px;color:${vsCol}">${vsSign}${vs}</span></span>
+    </div>`;
+  }
+
+  html+=`</div>
+
+  <div class="stat-card">
+    <div class="stat-card-title">Fairways &amp; GIR</div>`;
+  for(let n=1;n<=holeCount;n++){
+    const s=hs[n]; if(!s||!s.rounds) continue;
+    if(!s.firChances&&!s.gir) continue;
+    const h=(DT.holes[n-1]||{par:4});
+    const fir=s.firChances>0?`${Math.round(100*s.firs/s.firChances)}%`:'—';
+    const gir=`${Math.round(100*s.gir/s.rounds)}%`;
+    const ap=(s.putts/s.rounds).toFixed(1);
+    html+=`<div class="stat-row">
+      <span class="stat-lbl" style="min-width:50px">H${n}</span>
+      <span class="stat-val" style="font-size:12px;min-width:60px">FIR ${fir}</span>
+      <span class="stat-val" style="font-size:12px;min-width:60px">GIR ${gir}</span>
+      <span class="stat-val" style="font-size:12px">${ap}p</span>
+    </div>`;
+  }
+
+  html+=`</div>
+
+  <div class="stat-card">
+    <div class="stat-card-title">Miss Tendency (Tee Shots)</div>`;
+  let anyMisses=false;
+  for(let n=1;n<=holeCount;n++){
+    const s=hs[n]; if(!s||!s.rounds||!s.firChances) continue;
+    const total=s.ml+s.mr+s.ms+s.mlong;
+    if(!total) continue;
+    anyMisses=true;
+    html+=`<div class="stat-row">
+      <span class="stat-lbl" style="min-width:50px">H${n}</span>
+      <span class="stat-val" style="font-size:12px;">
+        ${s.ml?`◀L:${s.ml} `:''}${s.mr?`▶R:${s.mr} `:''}${s.ms?`↙Sh:${s.ms} `:''}${s.mlong?`↗Lg:${s.mlong}`:''}
+      </span>
+    </div>`;
+  }
+  if(!anyMisses) html+=`<div style="color:var(--muted);font-size:13px;padding:8px 0;">No misses recorded yet — keep playing!</div>`;
+  html+=`</div>`;
+
+  if(Object.values(hs).some(s=>s.pens>0)) {
+    html+=`<div class="stat-card"><div class="stat-card-title">Penalty Strokes by Hole</div>`;
+    for(let n=1;n<=holeCount;n++){
+      const s=hs[n]; if(!s||!s.pens) continue;
+      html+=`<div class="stat-row">
+        <span class="stat-lbl">Hole ${n}</span>
+        <span class="stat-val" style="color:var(--danger)">${s.pens} pen across ${s.rounds} rounds</span>
+      </div>`;
+    }
+    html+=`</div>`;
+  }
+
+  bodyEl.innerHTML=html;
+}
+
+// ══════════════════════════════════════════════════════════
+// OVERLAYS
+// ══════════════════════════════════════════════════════════
+
+function openOverlay(id)  { document.getElementById(id).classList.add('open'); }
+function closeOverlay(id) { document.getElementById(id).classList.remove('open'); }
+function closeAllOverlays(){ document.querySelectorAll('.overlay').forEach(o=>o.classList.remove('open')); }
+
+// ══════════════════════════════════════════════════════════
+// TOAST
+// ══════════════════════════════════════════════════════════
+
+let toastTimer;
+function toast(msg) {
+  const el=document.getElementById('toast');
+  el.textContent=msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),2000);
+}
+
+// ══════════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════════
+
+function curHole() { return S.round.holes[S.hole-1]; }
+
+// ══════════════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════════════
+
+(function init(){
+  const rounds = getRounds();
+  if(rounds.length) {
+    const r=rounds[0];
+    document.getElementById('home-last').textContent=`Last round: ${r.date} · ${r.courseName} · ${r.totalScore||'?'}`;
+  }
+  // Hide other fields by default
+  document.getElementById('other-fields').style.display='none';
+})();
+</script>
+</body>
+</html>
